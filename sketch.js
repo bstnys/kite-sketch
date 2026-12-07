@@ -1,5 +1,6 @@
 // 연 — 바람이 밀면 실을 당긴다. 바람이 당기면 실을 밀어낸다. 연이 난다.
-// 점 하나(연)와 선 하나(실). 바람은 멈추지 않고 세기와 방향이 천천히 바뀐다. 왼쪽에서도, 오른쪽에서도 분다.
+// 점 하나(연)와 선 하나(실). 바람은 세기와 방향이 천천히 바뀐다. 왼쪽에서도, 오른쪽에서도 분다.
+// 가끔 바람이 잦아들면 실이 처지고 연이 내려앉는다. 바람이 다시 살아나면 다시 오른다.
 // 연이 머무는 곳은 바람이 밀어내는 힘과 실이 당기는 힘이 맞서는 자리다.
 // 바람이 셀수록 연은 하늘 높이 서고 실은 팽팽해진다. 바람이 잦아들면 실이 처지며 내려앉는다.
 //
@@ -32,13 +33,20 @@ function init() {
 // 바람: 노이즈로 세기·방향이 끊김 없이 바뀐다
 // side: +1이면 왼쪽→오른쪽, -1이면 오른쪽→왼쪽. 그 사이를 천천히, 부드럽게 오간다
 // (양끝에선 오래 머물고, 바뀔 땐 가로 성분이 잦아들며 방향을 튼다)
-let side = 1, windSpeed = 1;
+let side = 1, windSpeed = 1, lull = 0, lastSign = 1, windDir;
+function smoothstep(a, b, x) { let t = constrain((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 function windAt(t) {
   windSpeed = 0.35 + noise(t) * 0.9;
-  let a = map(noise(t + 100), 0, 1, -0.4, 0.2);            // 위아래 기울기
+  // 바람이 잦아드는 때: 가끔 천천히 숨을 죽였다가, 다시 천천히 살아난다
+  lull = 1 - smoothstep(0.22, 0.36, noise(t * 0.12 + 500));  // 0: 평소, 1: 잠잠
+  windSpeed *= lerp(1, 0.05, lull);
+  let a = map(noise(t + 100), 0, 1, -0.12, 0.12);          // 위아래 기울기는 아주 조금만 (약 ±7°)
   let n = constrain((noise(t * 0.25 + 300) * 2 - 1) * 2.2, -1, 1);
   side = sin(n * HALF_PI);                                   // 끝에서 기울기 0 → 매끄러운 전환
-  return createVector(side * cos(a), sin(a)).mult(windSpeed);
+  if (abs(side) > 0.05) lastSign = side > 0 ? 1 : -1;
+  // 방향이 바뀌는 중에도 위아래로 치우치지 않게, 기울기도 가로 성분만큼만
+  windDir = createVector(abs(side) > 0.05 ? side : lastSign * 0.05, sin(a) * max(abs(side), 0.05)).normalize();
+  return createVector(side * cos(a), sin(a) * abs(side)).mult(windSpeed);
 }
 
 function draw() {
@@ -56,6 +64,9 @@ function draw() {
   // 바람이 오른쪽으로 불면 연은 오른쪽에, 왼쪽으로 불면 왼쪽에. 바뀔 땐 고정점 위로 호를 그리며 넘어간다
   let ang = -HALF_PI + side * (HALF_PI - elev) + (noise(windT * 3 + 50) - 0.5) * 0.3;
   let target = createVector(hand.x + cos(ang) * len, hand.y + sin(ang) * len);
+  // 바람이 거의 없으면 어느 방향이든 연이 버티지 못하고 천천히 내려앉는다 (실은 느슨해짐)
+  let droop = 1 - smoothstep(0.06, 0.4, ws);
+  target.y = lerp(target.y, hand.y - 12, droop * 0.92);
 
   // 그 자리를 관성 있게 따라간다 → 끊김 없이 오르고 내려앉는다
   vel.add(p5.Vector.sub(target, kite).mult(0.012));
@@ -75,7 +86,7 @@ function draw() {
   for (let st of streaks) {
     // 결마다 조금씩 다른 난류
     let turb = (noise(st.o, windT * 6) - 0.5) * 0.6;
-    let dir = p5.Vector.fromAngle(wind.heading() + turb);
+    let dir = p5.Vector.fromAngle(windDir.heading() + turb * 0.4); // 결도 늘 가로 방향
     let v = dir.copy().mult(wmag * 9 * st.k + 0.3);
     st.x += v.x; st.y += v.y;
     if (st.x > width + 60) { st.x = -60; st.y = random(height); }
