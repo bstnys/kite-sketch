@@ -7,11 +7,12 @@
 //  · 마우스 누르고 있기   : 실을 감는다(당긴다) → 연이 바람을 더 받아 오른다. 떼면 실이 풀린다.
 //  · 스페이스 누르고 있기 : 바람이 잦아들며 힘을 모은다 → 떼면 누른 시간만큼 센 돌풍
 //  · 연이 지나간 길이 옅게 쌓인다
+//  · 화면을 흐르는 옅은 결 = 바람. 흐르는 방향이 바람 방향, 빠르고 길고 진할수록 센 바람
 
 let hand, kite, vel, len, maxLen, minLen;
 let windT = 0, gust = 0, gustTarget = 0, spaceStart = null;
 let tensionS = 0;
-let trail, tail = [];
+let trail, tail = [], streaks = [];
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -25,6 +26,8 @@ function init() {
   vel = createVector(0, 0);
   trail = createGraphics(width, height); trail.clear();
   tail = []; for (let i = 0; i < 14; i++) tail.push(kite.copy());
+  streaks = [];
+  for (let i = 0; i < 90; i++) streaks.push({ x: random(width), y: random(height), k: random(0.6, 1.4), o: random(1000) });
 }
 
 // 바람: 노이즈로 세기·방향이 끊김 없이 바뀜 (대체로 오른쪽)
@@ -66,6 +69,23 @@ function draw() {
   let tension = constrain(map(ws, 0.1, 1.4, 0, 3) + max(0, dist - len) * 0.05, 0, 4);
   tensionS = lerp(tensionS, tension, 0.06);
 
+  // 바람의 결: 바람 방향으로 흐르고, 셀수록 빠르고 길고 진하다
+  let wmag = wind.mag();
+  for (let st of streaks) {
+    // 결마다 조금씩 다른 난류
+    let turb = (noise(st.o, windT * 6) - 0.5) * 0.6;
+    let dir = p5.Vector.fromAngle(wind.heading() + turb);
+    let v = dir.copy().mult(wmag * 9 * st.k + 0.3);
+    st.x += v.x; st.y += v.y;
+    if (st.x > width + 60) { st.x = -60; st.y = random(height); }
+    if (st.x < -60) { st.x = width + 60; st.y = random(height); }
+    if (st.y > height + 60) { st.y = -60; st.x = random(width); }
+    if (st.y < -60) { st.y = height + 60; st.x = random(width); }
+    let L = 6 + wmag * 40 * st.k;
+    stroke(255, constrain(10 + wmag * 45, 10, 90)); strokeWeight(1);
+    line(st.x, st.y, st.x - dir.x * L, st.y - dir.y * L);
+  }
+
   // 지나간 길
   trail.stroke(255, 10); trail.strokeWeight(1);
   trail.point(kite.x, kite.y);
@@ -84,7 +104,7 @@ function draw() {
   // 꼬리: 연을 따라 늦게 흔들린다
   tail[0] = kite.copy();
   for (let i = 1; i < tail.length; i++) {
-    let t = p5.Vector.add(tail[i - 1], createVector(-wind.x * 4, 5 - wind.y * 3));
+    let t = p5.Vector.add(tail[i - 1], createVector(wind.x * 6, 4 + wind.y * 6)); // 꼬리도 바람 부는 쪽으로 날린다
     tail[i].lerp(t, 0.35);
   }
   stroke(235, 160); beginShape();
@@ -128,6 +148,7 @@ function windowResized() {
   hand.set(width * 0.25, height * 0.88);
   kite.x *= kx; kite.y *= ky;
   for (let p of tail) { p.x *= kx; p.y *= ky; }
+  for (let st of streaks) { st.x *= kx; st.y *= ky; }
   let s = min(width, height) / min(ow, oh);
   maxLen *= s; minLen *= s; len *= s;
   let ng = createGraphics(width, height); ng.clear(); ng.image(trail, 0, 0, width, height); trail.remove(); trail = ng;
