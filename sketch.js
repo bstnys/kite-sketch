@@ -20,7 +20,7 @@ function setup() {
 }
 
 function init() {
-  hand = createVector(width * 0.5, height * 0.88);
+  hand = createVector(width * 0.5, height - 2); // 연 고정점: 화면 맨 아래 가운데
   maxLen = min(width, height) * 0.75; minLen = maxLen * 0.3; len = maxLen * 0.8;
   kite = createVector(hand.x + len * 0.6, hand.y - len * 0.7);
   vel = createVector(0, 0);
@@ -145,7 +145,7 @@ function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
   if (ow === width && oh === height) return;
   let kx = width / ow, ky = height / oh;
-  hand.set(width * 0.5, height * 0.88);
+  hand.set(width * 0.5, height - 2);
   kite.x *= kx; kite.y *= ky;
   for (let p of tail) { p.x *= kx; p.y *= ky; }
   for (let st of streaks) { st.x *= kx; st.y *= ky; }
