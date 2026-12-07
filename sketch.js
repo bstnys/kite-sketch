@@ -6,13 +6,12 @@
 //
 // 인터랙션
 //  · 마우스 누르고 있기   : 실을 감는다(당긴다) → 연이 바람을 더 받아 오른다. 떼면 실이 풀린다.
-//  · 연이 지나간 길이 옅게 쌓인다
 //  · 화면을 흐르는 옅은 결 = 바람. 흐르는 방향이 바람 방향, 빠르고 길고 진할수록 센 바람
 
 let hand, kite, vel, len, maxLen, minLen;
 let windT = 0;
 let tensionS = 0;
-let trail, tail = [], streaks = [];
+let tail = [], streaks = [];
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -24,7 +23,6 @@ function init() {
   maxLen = min(width, height) * 0.75; minLen = maxLen * 0.3; len = maxLen * 0.8;
   kite = createVector(hand.x + len * 0.6, hand.y - len * 0.7);
   vel = createVector(0, 0);
-  trail = createGraphics(width, height); trail.clear();
   tail = []; for (let i = 0; i < 14; i++) tail.push(kite.copy());
   streaks = [];
   for (let i = 0; i < 90; i++) streaks.push({ x: random(width), y: random(height), k: random(0.6, 1.4), o: random(1000) });
@@ -98,10 +96,6 @@ function draw() {
     line(st.x, st.y, st.x - dir.x * L, st.y - dir.y * L);
   }
 
-  // 지나간 길
-  trail.stroke(255, 10); trail.strokeWeight(1);
-  trail.point(kite.x, kite.y);
-  image(trail, 0, 0);
 
   // 실: 팽팽하면 곧고, 느슨하면 처진다
   let sag = map(tensionS, 0, 3, dist * 0.18, 2, true);
@@ -147,5 +141,4 @@ function windowResized() {
   for (let st of streaks) { st.x *= kx; st.y *= ky; }
   let s = min(width, height) / min(ow, oh);
   maxLen *= s; minLen *= s; len *= s;
-  let ng = createGraphics(width, height); ng.clear(); ng.image(trail, 0, 0, width, height); trail.remove(); trail = ng;
 }
